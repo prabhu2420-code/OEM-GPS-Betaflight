@@ -1,0 +1,41 @@
+name: Build BOTWINGF405 4.5.2 (locked GPS fix)
+on: workflow_dispatch
+
+jobs:
+  build:
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          repository: betaflight/betaflight
+          ref: 4.5.2
+
+      - name: Patch gps.c
+        run: |
+          python3 - <<'PY'
+          import re
+          path = "src/main/io/gps.c"
+          src = open(path).read()
+          fix = """
+              // Locked GPS: with auto config OFF, don't wait for any reply, just listen
+              if (gpsConfig()->autoConfig == GPS_AUTOCONFIG_OFF) {
+                  serialSetBaudRate(gpsPort, baudRates[gpsInitData[gpsData.userBaudRateIndex].baudrateIndex]);
+                  gpsSetState(GPS_STATE_RECEIVING_DATA);
+                  return;
+              }
+          """
+          pattern = r"(?:static )?void gpsConfigureUblox\(void\)\s*\{"
+          new, n = re.subn(pattern, lambda m: m.group(0) + fix, src)
+          assert n == 1, f"expected 1 match, found {n}"
+          open(path, "w").write(new)
+          PY
+          git diff
+
+      - run: make arm_sdk_install
+      - run: make configs
+      - run: make CONFIG=BOTWINGF405
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: firmware
+          path: obj/*.hex
