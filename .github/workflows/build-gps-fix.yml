@@ -38,7 +38,7 @@ jobs:
           git clone https://github.com/betaflight/config src/config
           git -C src/config checkout "$(git -C src/config rev-list -n 1 --before=2025-06-01 HEAD)"
           ls src/config/configs/BOTWINGF405/config.h
-      - run: make CONFIG=BOTWINGF405
+      - run: make CONFIG=BOTWINGF405 EXTRA_FLAGS="-DUSE_MAG"
 
       - uses: actions/upload-artifact@v4
         with:
